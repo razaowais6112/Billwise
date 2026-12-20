@@ -21,7 +21,7 @@ const items = [
 export function Sidebar() {
   const location = useLocation();
   const invoicePath = location.pathname.startsWith("/invoices");
-  const invoiceListActive = location.pathname === "/invoices" || (/^\/invoices\/\d+$/.test(location.pathname));
+  const invoiceListActive = location.pathname === "/invoices" || (/^\/invoices\/\d+(\/edit)?$/.test(location.pathname));
   const createInvoiceActive = location.pathname === "/invoices/new";
 
   return (

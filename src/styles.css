@@ -381,3 +381,213 @@ textarea {
     break-inside: avoid;
   }
 }
+
+/* ---------- P1: GST invoice additions ---------- */
+
+.invoice-declaration {
+  color: #617083;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  max-width: 220px;
+  text-transform: none !important;
+}
+
+.invoice-cancelled-stamp {
+  border: 4px solid #c2410c;
+  border-radius: 8px;
+  color: #c2410c;
+  font-size: 44px;
+  font-weight: 900;
+  left: 50%;
+  letter-spacing: 4px;
+  opacity: 0.35;
+  padding: 6px 24px;
+  pointer-events: none;
+  position: absolute;
+  text-transform: uppercase;
+  top: 38%;
+  transform: translate(-50%, -50%) rotate(-18deg);
+  z-index: 2;
+}
+
+.invoice-tax-summary {
+  border-collapse: collapse;
+  margin-left: auto;
+  margin-top: 16px;
+  position: relative;
+  width: 70%;
+  z-index: 1;
+}
+
+.invoice-tax-summary th,
+.invoice-tax-summary td {
+  border: 1px solid #d8dee8;
+  font-size: 11px;
+  padding: 6px 8px;
+  text-align: right;
+}
+
+.invoice-tax-summary th {
+  background: #f7f8fb;
+  color: #617083;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.invoice-tax-summary td span {
+  color: #617083;
+}
+
+.invoice-payment-info {
+  align-items: flex-start;
+  display: flex;
+  gap: 20px;
+  justify-content: space-between;
+}
+
+.invoice-payment-info p {
+  color: #617083;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 4px 0 0;
+}
+
+.invoice-upi {
+  text-align: center;
+}
+
+.invoice-upi img {
+  height: 104px;
+  width: 104px;
+}
+
+.invoice-signature {
+  margin-top: 18px;
+  text-align: right;
+}
+
+.invoice-signature p {
+  font-size: 12px;
+  margin: 0;
+}
+
+.invoice-signature img {
+  display: inline-block;
+  height: 56px;
+  margin: 6px 0;
+  max-width: 200px;
+  object-fit: contain;
+}
+
+.invoice-signature-space {
+  height: 48px;
+}
+
+.invoice-terms {
+  border-top: 1px dashed #d8dee8;
+  margin-top: 20px;
+  padding-top: 10px;
+  position: relative;
+  z-index: 1;
+}
+
+.invoice-terms p {
+  color: #617083;
+  font-size: 11px;
+  line-height: 1.5;
+  margin: 4px 0 0;
+}
+
+/* ---------- Thermal receipt (58/80 mm) ---------- */
+
+.receipt {
+  color: #000;
+  font-family: "Courier New", ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.35;
+  margin: 0 auto;
+  padding: 10px;
+  width: 302px;
+}
+
+.invoice-print.receipt-58 .receipt {
+  font-size: 10.5px;
+  width: 219px;
+}
+
+.receipt-center {
+  text-align: center;
+}
+
+.receipt-business {
+  display: block;
+  font-size: 15px;
+}
+
+.receipt-title {
+  font-weight: 700;
+  margin-top: 6px;
+}
+
+.receipt-small {
+  font-size: 10px;
+  margin-top: 4px;
+}
+
+.receipt-rule {
+  border-top: 1px dashed #000;
+  margin: 6px 0;
+}
+
+.receipt-row {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.receipt-item {
+  margin-bottom: 4px;
+}
+
+.receipt-total {
+  border-top: 1px solid #000;
+  font-size: 14px;
+  font-weight: 700;
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+.receipt-qr {
+  display: inline-block;
+  height: 120px;
+  margin-top: 6px;
+  width: 120px;
+}
+
+@media print {
+  .invoice-print.receipt-80,
+  .invoice-print.receipt-58 {
+    min-height: 0 !important;
+  }
+
+  .invoice-print.receipt-80 {
+    width: 80mm !important;
+  }
+
+  .invoice-print.receipt-58 {
+    width: 58mm !important;
+  }
+
+  .invoice-print.receipt-80 .receipt,
+  .invoice-print.receipt-58 .receipt {
+    padding: 2mm;
+    width: 100%;
+  }
+
+  .invoice-tax-summary,
+  .invoice-payment-info,
+  .invoice-signature,
+  .invoice-terms {
+    break-inside: avoid;
+  }
+}

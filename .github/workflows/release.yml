@@ -35,6 +35,22 @@ jobs:
         with:
           tagName: app-v__VERSION__
           releaseName: "Billwise v__VERSION__"
-          releaseBody: "Windows installer for Billwise."
+          releaseBody: |
+            Windows installer for Billwise. Download the `.msi` or `-setup.exe` file below and run it.
+
+            **Upgrading from an earlier version:** take a backup from the Backup page first, then install over it. Your invoices, customers and settings are kept and upgraded automatically.
+
+            Windows may show "Windows protected your PC" because the installer isn't code-signed. Click **More info**, then **Run anyway**.
+
+            ### What's new in v2
+            - GST billing: choose Unregistered, Composition or Regular GST; CGST/SGST/IGST, HSN/SAC codes, place of supply, round-off, prices including tax, amount in words
+            - GST report with B2B, B2C and HSN summaries and CSV exports for filing
+            - Edit, duplicate and cancel invoices, with change history and credit notes (refund or keep as customer credit)
+            - Due dates and overdue tracking, customer ledger and statements, payment reminders on WhatsApp and email
+            - Edit and delete payments, receive one payment against several invoices
+            - Save invoices as PDF, A4 and thermal receipt printing, UPI QR code, bank details and signature on invoices
+            - Import products and customers from CSV/Excel with a preview; export any list to CSV
+            - Stock tracking: opening stock, automatic updates from invoices, stock in/out and recount with history, low-stock alerts
+            - Automatic daily backups and safer restore
           releaseDraft: true
           prerelease: false

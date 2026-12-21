@@ -42,15 +42,15 @@ jobs:
 
             Windows may show "Windows protected your PC" because the installer isn't code-signed. Click **More info**, then **Run anyway**.
 
-            ### What's new in v2
-            - GST billing: choose Unregistered, Composition or Regular GST; CGST/SGST/IGST, HSN/SAC codes, place of supply, round-off, prices including tax, amount in words
-            - GST report with B2B, B2C and HSN summaries and CSV exports for filing
-            - Edit, duplicate and cancel invoices, with change history and credit notes (refund or keep as customer credit)
-            - Due dates and overdue tracking, customer ledger and statements, payment reminders on WhatsApp and email
-            - Edit and delete payments, receive one payment against several invoices
-            - Save invoices as PDF, A4 and thermal receipt printing, UPI QR code, bank details and signature on invoices
-            - Import products and customers from CSV/Excel with a preview; export any list to CSV
-            - Stock tracking: opening stock, automatic updates from invoices, stock in/out and recount with history, low-stock alerts
-            - Automatic daily backups and safer restore
+            ### What's new in v2.1
+            - Product categories (for example a drone model like "Mini 4"): set them on the Products page or import them from CSV
+            - Invoice category filter: pick a category and the product list shows only its items; the choice is remembered for the next invoice
+            - Search products while billing: type any part of a name or category in the Product column
+            - Hover over a product on an invoice to see its full name
+            - New professional invoice layout with a business tagline (Settings → Business → tagline)
+            - PDFs fit a typical invoice on one A4 page and break longer invoices between rows
+
+            ### Earlier in v2
+            - GST billing, GST reports, invoice editing and credit notes, due dates and reminders, PDF and thermal printing, CSV import/export, stock tracking and automatic backups
           releaseDraft: true
           prerelease: false

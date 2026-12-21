@@ -59,6 +59,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("001_initial_schema.sql", include_str!("../migrations/001_initial_schema.sql")),
     ("002_p1_features.sql", include_str!("../migrations/002_p1_features.sql")),
     ("003_stock.sql", include_str!("../migrations/003_stock.sql")),
+    ("004_categories_and_tagline.sql", include_str!("../migrations/004_categories_and_tagline.sql")),
 ];
 
 pub fn run_migrations(conn: &Connection) -> rusqlite::Result<()> {
@@ -142,6 +143,7 @@ fn main() {
             import::import_customers,
             settings::get_settings,
             settings::update_settings,
+            settings::set_invoice_category,
             settings::save_business_asset,
             settings::remove_business_asset,
             masters::list_customers,

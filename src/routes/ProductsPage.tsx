@@ -13,7 +13,7 @@ import type { GstRegistration, Product } from "../types";
 
 type ProductForm = Partial<Product> & { openingStock?: number };
 
-const empty: ProductForm = { name: "", description: "", type: "product", unit: "pcs", price: 0, taxRate: 0, hsnCode: "", trackStock: false, openingStock: 0 };
+const empty: ProductForm = { name: "", description: "", category: "", type: "product", unit: "pcs", price: 0, taxRate: 0, hsnCode: "", trackStock: false, openingStock: 0 };
 
 export function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -41,6 +41,7 @@ export function ProductsPage() {
   const lowCount = products.filter((p) => p.isActive && (stockLevel(p) === "low" || stockLevel(p) === "out")).length;
   const shown = lowOnly ? products.filter((p) => p.isActive && (stockLevel(p) === "low" || stockLevel(p) === "out")) : products;
   const showHsn = registration !== "unregistered";
+  const categories = [...new Set(products.map((p) => p.category?.trim()).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b));
 
   function resetForm() {
     setForm(empty);
@@ -62,6 +63,7 @@ export function ProductsPage() {
       openingStock: !editingId && tracks ? form.openingStock ?? 0 : undefined,
       name: form.name,
       description: form.description ?? "",
+      category: form.category?.trim() ?? "",
       type: form.type,
       unit: form.unit,
       price: form.price ?? 0,
@@ -105,6 +107,11 @@ export function ProductsPage() {
             {editingId ? <button type="button" className="text-muted hover:text-ink" onClick={resetForm} aria-label="Stop editing"><X size={16} /></button> : null}
           </h2>
           <label className="mb-3 block"><span className="label">name</span><input className="field mt-1" value={form.name ?? ""} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+          <label className="mb-3 block">
+            <span className="label">category</span>
+            <input className="field mt-1" list="product-categories" placeholder="Optional, e.g. Mini 4" value={form.category ?? ""} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+            <datalist id="product-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+          </label>
           <div className="grid grid-cols-2 gap-2">
             <label className="mb-3 block"><span className="label">type</span><select className="field mt-1" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as Product["type"] })}><option value="product">Product</option><option value="service">Service</option></select></label>
             <label className="mb-3 block">
@@ -150,18 +157,19 @@ export function ProductsPage() {
         </form>
         <section className="panel overflow-hidden">
           <form className="flex gap-2 border-b border-line p-3" onSubmit={(e) => { e.preventDefault(); void load(); }}>
-            <input className="field" placeholder="Search name or HSN/SAC" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input className="field" placeholder="Search name, category or HSN/SAC" value={query} onChange={(e) => setQuery(e.target.value)} />
             <button className="btn" type="submit">Search</button>
             <label className="flex shrink-0 items-center gap-2 px-2 text-sm">
               <input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} /> Low stock only{lowCount ? ` (${lowCount})` : ""}
             </label>
           </form>
           <table className="table w-full">
-            <thead><tr><th>Name</th><th>Type</th><th>HSN/SAC</th><th>Price</th><th>GST</th><th className="text-right">Stock</th><th /></tr></thead>
+            <thead><tr><th>Name</th><th>Category</th><th>Type</th><th>HSN/SAC</th><th>Price</th><th>GST</th><th className="text-right">Stock</th><th /></tr></thead>
             <tbody>
               {shown.map((product) => (
                 <tr key={product.id} className={!product.isActive ? "opacity-50" : ""}>
                   <td>{product.name}</td>
+                  <td>{product.category ?? ""}</td>
                   <td className="capitalize">{product.type}</td>
                   <td>{product.hsnCode ?? (showHsn ? <span className="text-warning">missing</span> : "")}</td>
                   <td>{money(product.price)}<span className="text-xs text-muted"> / {product.unit}</span></td>
@@ -169,7 +177,7 @@ export function ProductsPage() {
                   <td className="whitespace-nowrap text-right"><StockCell product={product} /></td>
                   <td className="whitespace-nowrap text-right">
                     {product.trackStock ? <button className="btn mr-2" onClick={() => setStockFor(product)}><PackageSearch size={16} /> Stock</button> : null}
-                    <button className="btn mr-2" onClick={() => { setEditingId(product.id); setForm({ ...product, hsnCode: product.hsnCode ?? "" }); setMessage(""); }}>Edit</button>
+                    <button className="btn mr-2" onClick={() => { setEditingId(product.id); setForm({ ...product, hsnCode: product.hsnCode ?? "", category: product.category ?? "" }); setMessage(""); }}>Edit</button>
                     {product.isActive ? (
                       <button className="btn" onClick={async () => { if (!window.confirm(`Deactivate ${product.name}? It will be hidden from new invoices. You can reactivate it later.`)) return; await api.setProductActive(product.id, false); await load(); }}>Deactivate</button>
                     ) : (
@@ -178,7 +186,7 @@ export function ProductsPage() {
                   </td>
                 </tr>
               ))}
-              {!shown.length ? <tr><td colSpan={7} className="text-center text-muted">{lowOnly ? "Nothing is low on stock." : "No products or services yet."}</td></tr> : null}
+              {!shown.length ? <tr><td colSpan={8} className="text-center text-muted">{lowOnly ? "Nothing is low on stock." : "No products or services yet."}</td></tr> : null}
             </tbody>
           </table>
         </section>

@@ -40,6 +40,9 @@ export interface Settings {
   autoBackupFolder?: string;
   autoBackupKeep: number;
   lastBackupAt?: string;
+  businessTagline?: string;
+  /** Category last picked on the invoice form. */
+  lastInvoiceCategory?: string;
 }
 
 export interface Customer {
@@ -72,6 +75,7 @@ export interface Product {
   trackStock: boolean;
   stockQty: number;
   lowStockLevel?: number;
+  category?: string;
 }
 
 /** Sent when creating or editing a product. */
@@ -88,6 +92,8 @@ export interface ProductInput {
   lowStockLevel?: number;
   /** Create only. */
   openingStock?: number;
+  /** Empty string clears it. */
+  category?: string;
 }
 
 export type StockMovementKind = "opening" | "purchase" | "adjustment" | "sale" | "sale_edit" | "sale_cancel";

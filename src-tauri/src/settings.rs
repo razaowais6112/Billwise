@@ -38,6 +38,8 @@ pub struct Settings {
     pub auto_backup_folder: Option<String>,
     pub auto_backup_keep: i64,
     pub last_backup_at: Option<String>,
+    pub business_tagline: Option<String>,
+    pub last_invoice_category: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -70,9 +72,10 @@ pub struct SettingsInput {
     auto_backup_enabled: Option<bool>,
     auto_backup_folder: Option<String>,
     auto_backup_keep: Option<i64>,
+    business_tagline: Option<String>,
 }
 
-const SETTINGS_COLUMNS: &str = "id, business_name, business_phone, business_email, business_address, business_gstin, business_state, gst_registration, logo_path, signature_path, invoice_prefix, next_invoice_number, credit_note_prefix, next_credit_note_number, currency, tax_enabled, default_tax_rate, prices_include_tax, round_off_enabled, default_due_days, default_invoice_notes, invoice_terms, bank_details, upi_id, print_size, watermark_enabled, watermark_type, auto_backup_enabled, auto_backup_folder, auto_backup_keep, last_backup_at";
+const SETTINGS_COLUMNS: &str = "id, business_name, business_phone, business_email, business_address, business_gstin, business_state, gst_registration, logo_path, signature_path, invoice_prefix, next_invoice_number, credit_note_prefix, next_credit_note_number, currency, tax_enabled, default_tax_rate, prices_include_tax, round_off_enabled, default_due_days, default_invoice_notes, invoice_terms, bank_details, upi_id, print_size, watermark_enabled, watermark_type, auto_backup_enabled, auto_backup_folder, auto_backup_keep, last_backup_at, business_tagline, last_invoice_category";
 
 pub fn get_settings_from_conn(conn: &Connection) -> AppResult<Settings> {
     conn.query_row(&format!("SELECT {} FROM settings WHERE id = 1", SETTINGS_COLUMNS), [], |row| {
@@ -108,6 +111,8 @@ pub fn get_settings_from_conn(conn: &Connection) -> AppResult<Settings> {
             auto_backup_folder: row.get(28)?,
             auto_backup_keep: row.get(29)?,
             last_backup_at: row.get(30)?,
+            business_tagline: row.get(31)?,
+            last_invoice_category: row.get(32)?,
         })
     })
     .map_err(to_err)
@@ -163,7 +168,7 @@ pub fn update_settings(state: State<DbState>, input: SettingsInput) -> AppResult
         "UPDATE settings SET business_name=?1, business_phone=?2, business_email=?3, business_address=?4, business_gstin=?5, business_state=?6, gst_registration=?7,
             invoice_prefix=?8, next_invoice_number=?9, credit_note_prefix=?10, next_credit_note_number=?11, currency=?12, tax_enabled=?13, default_tax_rate=?14,
             prices_include_tax=?15, round_off_enabled=?16, default_due_days=?17, default_invoice_notes=?18, invoice_terms=?19, bank_details=?20, upi_id=?21,
-            print_size=?22, watermark_enabled=?23, watermark_type=?24, auto_backup_enabled=?25, auto_backup_folder=?26, auto_backup_keep=?27, updated_at=CURRENT_TIMESTAMP
+            print_size=?22, watermark_enabled=?23, watermark_type=?24, auto_backup_enabled=?25, auto_backup_folder=?26, auto_backup_keep=?27, business_tagline=?28, updated_at=CURRENT_TIMESTAMP
          WHERE id=1",
         params![
             input.business_name.or(current.business_name),
@@ -193,10 +198,20 @@ pub fn update_settings(state: State<DbState>, input: SettingsInput) -> AppResult
             auto_backup_enabled as i64,
             auto_backup_folder,
             auto_backup_keep,
+            input.business_tagline.or(current.business_tagline).map(|v| v.trim().to_string()).filter(|v| !v.is_empty()),
         ],
     )
     .map_err(to_err)?;
     get_settings_from_conn(&conn)
+}
+
+/// Remembers the category picked on the invoice form. Empty clears it (show all products).
+#[tauri::command(rename_all = "camelCase")]
+pub fn set_invoice_category(state: State<DbState>, category: Option<String>) -> AppResult<()> {
+    let conn = lock_conn(&state)?;
+    let category = category.map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+    conn.execute("UPDATE settings SET last_invoice_category=?1 WHERE id=1", [category]).map_err(to_err)?;
+    Ok(())
 }
 
 pub fn normalize_currency(value: String) -> AppResult<String> {

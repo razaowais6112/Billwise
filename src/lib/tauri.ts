@@ -32,6 +32,7 @@ type Filters = Record<string, string | undefined>;
 export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   updateSettings: (input: Partial<Settings>) => invoke<Settings>("update_settings", { input }),
+  setInvoiceCategory: (category: string) => invoke<void>("set_invoice_category", { category }),
   saveBusinessAsset: (kind: "logo" | "signature", fileName: string, bytes: number[]) =>
     invoke<Settings>("save_business_asset", { kind, fileName, bytes }),
   removeBusinessAsset: (kind: "logo" | "signature") => invoke<Settings>("remove_business_asset", { kind }),

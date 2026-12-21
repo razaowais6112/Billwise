@@ -185,7 +185,7 @@ fn export_query(kind: &str) -> AppResult<&'static str> {
         "customers" => "SELECT name AS \"Name\", phone AS \"Phone\", email AS \"Email\", address AS \"Address\", gstin AS \"GSTIN\", state AS \"State Code\",
                 CASE WHEN is_active = 1 THEN 'Yes' ELSE 'No' END AS \"Active\"
              FROM customers ORDER BY name",
-        "products" => "SELECT name AS \"Name\", type AS \"Type\", hsn_code AS \"HSN/SAC\", unit AS \"Unit\", price AS \"Price\", tax_rate AS \"Tax %\", description AS \"Description\",
+        "products" => "SELECT name AS \"Name\", type AS \"Type\", hsn_code AS \"HSN/SAC\", unit AS \"Unit\", price AS \"Price\", tax_rate AS \"Tax %\", description AS \"Description\", category AS \"Category\",
                 CASE WHEN is_active = 1 THEN 'Yes' ELSE 'No' END AS \"Active\",
                 CASE WHEN track_stock = 1 THEN 'Yes' ELSE 'No' END AS \"Track Stock\",
                 CASE WHEN track_stock = 1 THEN stock_qty END AS \"Stock\", low_stock_level AS \"Low Stock Level\"

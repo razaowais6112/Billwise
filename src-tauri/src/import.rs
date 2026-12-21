@@ -24,6 +24,7 @@ pub struct ProductImportRow {
     pub track_stock: Option<String>,
     pub stock: Option<String>,
     pub low_stock_level: Option<String>,
+    pub category: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -104,6 +105,7 @@ struct ProductValues {
     low_stock_level: Option<f64>,
     /// Target stock count. Ignored unless stock is tracked.
     stock_qty: f64,
+    category: Option<String>,
 }
 
 /// Validate one row. Missing cells fall back to the existing product (when updating) or to defaults.
@@ -169,13 +171,14 @@ fn product_values(row: &ProductImportRow, existing: Option<&ProductValues>) -> R
         price,
         tax_rate,
         description: cell(&row.description).or_else(|| existing.and_then(|e| e.description.clone())),
+        category: cell(&row.category).or_else(|| existing.and_then(|e| e.category.clone())),
         is_active,
     })
 }
 
 fn existing_products(conn: &Connection) -> AppResult<HashMap<String, (i64, ProductValues)>> {
     let mut stmt = conn
-        .prepare("SELECT id, name, type, hsn_code, unit, price, tax_rate, description, is_active, track_stock, low_stock_level, stock_qty FROM products")
+        .prepare("SELECT id, name, type, hsn_code, unit, price, tax_rate, description, is_active, track_stock, low_stock_level, stock_qty, category FROM products")
         .map_err(to_err)?;
     let rows = stmt
         .query_map([], |row| {
@@ -193,6 +196,7 @@ fn existing_products(conn: &Connection) -> AppResult<HashMap<String, (i64, Produ
                     track_stock: row.get::<_, i64>(9)? == 1,
                     low_stock_level: row.get(10)?,
                     stock_qty: row.get(11)?,
+                    category: row.get(12)?,
                 },
             ))
         })
@@ -254,9 +258,9 @@ pub fn import_products(state: State<DbState>, rows: Vec<ProductImportRow>, apply
             match (result.action.as_str(), id) {
                 ("create", _) => {
                     tx.execute(
-                        "INSERT INTO products (name, type, hsn_code, unit, price, tax_rate, description, is_active, track_stock, low_stock_level)
-                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-                        params![v.name, v.r#type, v.hsn_code, v.unit, v.price, v.tax_rate, v.description, v.is_active as i64, v.track_stock as i64, v.low_stock_level],
+                        "INSERT INTO products (name, type, hsn_code, unit, price, tax_rate, description, is_active, track_stock, low_stock_level, category)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                        params![v.name, v.r#type, v.hsn_code, v.unit, v.price, v.tax_rate, v.description, v.is_active as i64, v.track_stock as i64, v.low_stock_level, v.category],
                     )
                     .map_err(to_err)?;
                     if v.track_stock && v.stock_qty != 0.0 {
@@ -266,8 +270,8 @@ pub fn import_products(state: State<DbState>, rows: Vec<ProductImportRow>, apply
                 ("update", Some(id)) => {
                     tx.execute(
                         "UPDATE products SET name=?1, type=?2, hsn_code=?3, unit=?4, price=?5, tax_rate=?6, description=?7, is_active=?8, track_stock=?9, low_stock_level=?10,
-                            updated_at=CURRENT_TIMESTAMP WHERE id=?11",
-                        params![v.name, v.r#type, v.hsn_code, v.unit, v.price, v.tax_rate, v.description, v.is_active as i64, v.track_stock as i64, v.low_stock_level, id],
+                            category=?11, updated_at=CURRENT_TIMESTAMP WHERE id=?12",
+                        params![v.name, v.r#type, v.hsn_code, v.unit, v.price, v.tax_rate, v.description, v.is_active as i64, v.track_stock as i64, v.low_stock_level, v.category, id],
                     )
                     .map_err(to_err)?;
                     let current: f64 = tx.query_row("SELECT stock_qty FROM products WHERE id=?1", [id], |row| row.get(0)).map_err(to_err)?;
@@ -515,6 +519,7 @@ mod tests {
             track_stock: true,
             low_stock_level: Some(5.0),
             stock_qty: 12.0,
+            category: Some("Mini 4".into()),
         };
         let row = ProductImportRow { line: 2, name: Some("Pen".into()), price: Some("55".into()), ..Default::default() };
         let merged = product_values(&row, Some(&existing)).unwrap();
@@ -522,6 +527,7 @@ mod tests {
         assert_eq!(merged.unit, "box");
         assert_eq!(merged.tax_rate, 12.0);
         assert_eq!(merged.hsn_code.as_deref(), Some("9608"));
+        assert_eq!(merged.category.as_deref(), Some("Mini 4"));
         // Blank stock cells keep the current count and settings.
         assert!(merged.track_stock);
         assert_eq!(merged.stock_qty, 12.0);

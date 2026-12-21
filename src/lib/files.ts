@@ -58,25 +58,75 @@ const PAGE_WIDTH_MM: Record<PrintSize, number> = { a4: 210, thermal80: 80, therm
 const CAPTURE_WIDTH_PX: Record<PrintSize, number> = { a4: 794, thermal80: 302, thermal58: 219 };
 
 /** Render an on-screen invoice element into PDF bytes. Images inside must be data: URLs. */
+/** Parts of a document that should not be split across PDF pages. */
+const CAPTURE_SCALE = 2;
+const KEEP_TOGETHER = ".invoice-document > *, .invoice-table tbody tr, .invoice-tax-summary tbody tr";
+/** Blank space at the top of the second and later A4 pages. */
+const CONTINUATION_TOP_MM = 10;
+
+/**
+ * Where each A4 page starts and ends, in pixels of the captured image. A page ends at the last
+ * "safe" break (the bottom of a row or section) that fits, so rows and the signature are never cut in half.
+ */
+export function pageSlices(totalHeight: number, pageHeight: number, breaks: number[], topMargin: number) {
+  const sorted = [...new Set(breaks.map(Math.round))].sort((a, b) => a - b);
+  const slices: { start: number; end: number }[] = [];
+  let start = 0;
+  while (start < totalHeight - 1) {
+    const room = slices.length ? pageHeight - topMargin : pageHeight;
+    let end = Math.min(start + room, totalHeight);
+    if (end < totalHeight) {
+      const safe = sorted.filter((b) => b > start + room * 0.5 && b <= end);
+      if (safe.length) end = safe[safe.length - 1];
+    }
+    slices.push({ start, end });
+    start = end;
+  }
+  return slices;
+}
+
 export async function elementToPdf(element: HTMLElement, size: PrintSize) {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
-  const previousWidth = element.style.width;
+  const previous = { width: element.style.width, border: element.style.border, borderRadius: element.style.borderRadius, boxShadow: element.style.boxShadow };
+  // Lay out at a fixed width and drop the on-screen card frame, so the PDF is just the document.
   element.style.width = `${CAPTURE_WIDTH_PX[size]}px`;
+  element.style.border = "none";
+  element.style.borderRadius = "0";
+  element.style.boxShadow = "none";
   let canvas: HTMLCanvasElement;
+  let breaks: number[] = [];
   try {
-    canvas = await html2canvas(element, { scale: 2, backgroundColor: "#ffffff", logging: false });
+    const top = element.getBoundingClientRect().top;
+    breaks = [...element.querySelectorAll<HTMLElement>(KEEP_TOGETHER)]
+      .filter((el) => getComputedStyle(el).position !== "absolute")
+      .map((el) => el.getBoundingClientRect().bottom - top);
+    canvas = await html2canvas(element, { scale: CAPTURE_SCALE, backgroundColor: "#ffffff", logging: false });
   } finally {
-    element.style.width = previousWidth;
+    Object.assign(element.style, previous);
   }
   const widthMm = PAGE_WIDTH_MM[size];
-  const imageHeightMm = (canvas.height * widthMm) / canvas.width;
-  const pageHeightMm = size === "a4" ? 297 : imageHeightMm;
-  const pdf = new jsPDF({ unit: "mm", format: size === "a4" ? "a4" : [widthMm, imageHeightMm], compress: true });
-  const image = canvas.toDataURL("image/jpeg", 0.92);
-  for (let offset = 0, page = 0; offset < imageHeightMm - 0.5; offset += pageHeightMm, page += 1) {
-    if (page > 0) pdf.addPage();
-    pdf.addImage(image, "JPEG", 0, -offset, widthMm, imageHeightMm);
+  if (size !== "a4") {
+    const heightMm = (canvas.height * widthMm) / canvas.width;
+    const pdf = new jsPDF({ unit: "mm", format: [widthMm, heightMm], compress: true });
+    pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, widthMm, heightMm);
+    return new Uint8Array(pdf.output("arraybuffer"));
   }
+
+  const pxPerMm = canvas.width / widthMm;
+  const slices = pageSlices(canvas.height, 297 * pxPerMm, breaks.map((b) => b * CAPTURE_SCALE), CONTINUATION_TOP_MM * pxPerMm);
+  const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });
+  slices.forEach(({ start, end }, index) => {
+    const page = document.createElement("canvas");
+    page.width = canvas.width;
+    page.height = end - start;
+    const ctx = page.getContext("2d")!;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, page.width, page.height);
+    ctx.drawImage(canvas, 0, start, canvas.width, end - start, 0, 0, canvas.width, end - start);
+    if (index > 0) pdf.addPage();
+    const offsetMm = index > 0 ? CONTINUATION_TOP_MM : 0;
+    pdf.addImage(page.toDataURL("image/jpeg", 0.92), "JPEG", 0, offsetMm, widthMm, (end - start) / pxPerMm);
+  });
   return new Uint8Array(pdf.output("arraybuffer"));
 }
 

@@ -339,3 +339,42 @@ fn stock_follows_invoices() {
     assert!(text.contains("Track Stock,Stock,Low Stock Level"));
     data::export_csv(s(), "stock_movements".into(), dir.join("moves.csv").to_string_lossy().into()).unwrap();
 }
+
+#[test]
+fn product_categories_and_tagline() {
+    let dir = temp_dir("categories");
+    let app = app(&dir);
+    let s = || app.state::<DbState>();
+
+    let arm = masters::create_product(s(), from(json!({ "name": "Arm with Motor", "price": 5300.0, "category": " Mini 4 Pro " }))).unwrap();
+    assert_eq!(arm.category.as_deref(), Some("Mini 4 Pro"));
+    let plain = masters::create_product(s(), from(json!({ "name": "Service Charge", "type": "service" }))).unwrap();
+    assert_eq!(plain.category, None);
+
+    // Leaving category out keeps it; an empty string clears it.
+    let kept = masters::update_product(s(), arm.id, from(json!({ "price": 5400.0 }))).unwrap();
+    assert_eq!(kept.category.as_deref(), Some("Mini 4 Pro"));
+    let moved = masters::update_product(s(), arm.id, from(json!({ "category": "Mini 4" }))).unwrap();
+    assert_eq!(moved.category.as_deref(), Some("Mini 4"));
+    let cleared = masters::update_product(s(), arm.id, from(json!({ "category": "" }))).unwrap();
+    assert_eq!(cleared.category, None);
+
+    // Search finds products by category.
+    masters::update_product(s(), arm.id, from(json!({ "category": "Mini 4" }))).unwrap();
+    let found = masters::list_products(s(), Some("mini 4".into())).unwrap();
+    assert_eq!(found.iter().map(|p| p.id).collect::<Vec<_>>(), vec![arm.id]);
+
+    // The invoice form's category is remembered, and cleared with an empty value.
+    settings::set_invoice_category(s(), Some("Mini 4".into())).unwrap();
+    assert_eq!(settings::get_settings(s()).unwrap().last_invoice_category.as_deref(), Some("Mini 4"));
+    settings::set_invoice_category(s(), Some("  ".into())).unwrap();
+    assert_eq!(settings::get_settings(s()).unwrap().last_invoice_category, None);
+
+    let saved = settings::update_settings(s(), from(json!({ "businessTagline": " Reliability defined " }))).unwrap();
+    assert_eq!(saved.business_tagline.as_deref(), Some("Reliability defined"));
+    // Saving other settings keeps the remembered category untouched.
+    settings::set_invoice_category(s(), Some("Mini 4".into())).unwrap();
+    let after = settings::update_settings(s(), from(json!({ "businessName": "Shop" }))).unwrap();
+    assert_eq!(after.last_invoice_category.as_deref(), Some("Mini 4"));
+    assert_eq!(after.business_tagline.as_deref(), Some("Reliability defined"));
+}

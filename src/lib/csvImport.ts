@@ -55,6 +55,7 @@ export const PRODUCT_FIELDS: FieldSpec[] = [
   { field: "unit", label: "Unit", aliases: ["unit", "uom", "uqc", "units"], example: ["pcs", "hr"] },
   { field: "price", label: "Price", aliases: ["price", "rate", "selling price", "sale price", "mrp", "unit price"], example: ["10", "500"] },
   { field: "taxRate", label: "GST %", aliases: ["gst %", "gst", "gst rate", "tax %", "tax", "tax rate", "gst%"], example: ["18", "18"] },
+  { field: "category", label: "Category", aliases: ["category", "group", "item group", "product group", "model", "brand", "type of item"], example: ["Mini 4", ""] },
   { field: "description", label: "Description", aliases: ["description", "details", "notes"], example: ["Ball pen, blue ink", ""] },
   { field: "active", label: "Active", aliases: ["active", "status", "enabled"], example: ["Yes", "Yes"] },
   { field: "trackStock", label: "Track Stock", aliases: ["track stock", "track inventory", "maintain stock", "stock tracking"], example: ["Yes", "No"] },

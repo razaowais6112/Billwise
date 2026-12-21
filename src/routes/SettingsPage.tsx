@@ -51,6 +51,7 @@ export function SettingsPage() {
               <Input label="business name" value={settings.businessName} onChange={(businessName) => set({ businessName })} />
               <Input label="phone" value={settings.businessPhone} onChange={(businessPhone) => set({ businessPhone })} />
               <Input label="email" value={settings.businessEmail} onChange={(businessEmail) => set({ businessEmail })} />
+              <Input label="tagline (under the name on invoices)" value={settings.businessTagline} placeholder="Reliability defined • Drone repair & service" onChange={(businessTagline) => set({ businessTagline })} />
             </div>
             <label className="mt-3 block"><span className="label">business address</span><textarea className="field mt-1 min-h-20" value={settings.businessAddress ?? ""} onChange={(e) => set({ businessAddress: e.target.value })} /></label>
           </Section>

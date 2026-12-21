@@ -29,8 +29,14 @@ export function InvoiceDocument({ invoice, settings, assets }: { invoice: Invoic
   const credited = invoice.creditNotes.filter((note) => note.settlement === "customer_credit").reduce((sum, note) => sum + note.amount, 0);
   const cancelled = invoice.status === "cancelled";
 
+  const tagline = settings.businessTagline?.trim();
+  const contact = [settings.businessPhone, settings.businessEmail].filter(Boolean);
+  const notes = invoice.notes || settings.defaultInvoiceNotes;
+  const balance = cancelled ? 0 : invoice.balanceAmount;
+
   return (
     <div className="invoice-document">
+      <div className="invoice-topbar" aria-hidden />
       {settings.watermarkEnabled ? (
         <div className={`invoice-watermark ${useLogoWatermark ? "invoice-watermark-logo" : "invoice-watermark-text"}`} aria-hidden>
           {useLogoWatermark ? <img src={assets.logoUrl} alt="" /> : watermarkText}
@@ -40,56 +46,55 @@ export function InvoiceDocument({ invoice, settings, assets }: { invoice: Invoic
 
       <div className="invoice-brand-row">
         <div className="invoice-brand">
-          {assets.logoUrl ? (
-            <img className="invoice-logo" src={assets.logoUrl} alt={`${businessName} logo`} />
-          ) : (
-            <div className="invoice-logo-fallback">{businessName.slice(0, 2).toUpperCase()}</div>
-          )}
-          <div>
+          <div className="invoice-name-line">
+            {assets.logoUrl ? <img className="invoice-logo" src={assets.logoUrl} alt={`${businessName} logo`} /> : null}
             <h2>{businessName}</h2>
-            <p className="whitespace-pre-line">{settings.businessAddress}</p>
-            <p>{[settings.businessPhone, settings.businessEmail].filter(Boolean).join(" | ")}</p>
-            {settings.gstRegistration !== "unregistered" && settings.businessGstin ? <p>GSTIN: <strong>{settings.businessGstin}</strong></p> : null}
-            {settings.gstRegistration !== "unregistered" && settings.businessState ? <p>State: {stateLabel(settings.businessState)}</p> : null}
           </div>
+          {tagline ? <p className="invoice-tagline">{tagline}</p> : null}
+          {settings.businessAddress ? <p className="whitespace-pre-line">{settings.businessAddress}</p> : null}
+          {contact.length ? (
+            <p>
+              {settings.businessPhone ? <>Phone: {settings.businessPhone}</> : null}
+              {contact.length > 1 ? <span className="invoice-sep">|</span> : null}
+              {settings.businessEmail ? <>Email: {settings.businessEmail}</> : null}
+            </p>
+          ) : null}
+          {settings.gstRegistration !== "unregistered" && settings.businessGstin ? <p>GSTIN: <strong>{settings.businessGstin}</strong></p> : null}
+          {settings.gstRegistration !== "unregistered" && settings.businessState ? <p>State: {stateLabel(settings.businessState)}</p> : null}
         </div>
         <div className="invoice-title-block">
-          <p>{invoiceTitle(invoice.invoiceType)}</p>
-          <h1>{invoice.invoiceNumber}</h1>
+          <h1>{invoiceTitle(invoice.invoiceType)}</h1>
+          <dl className="invoice-meta">
+            <Meta label="Invoice No" value={invoice.invoiceNumber} />
+            <Meta label="Invoice Date" value={displayDate(invoice.invoiceDate)} />
+            {invoice.dueDate ? <Meta label="Due Date" value={displayDate(invoice.dueDate)} /> : null}
+            {isTaxInvoice && invoice.placeOfSupply ? <Meta label="Place of Supply" value={stateLabel(invoice.placeOfSupply)} /> : null}
+          </dl>
           {isBillOfSupply ? <p className="invoice-declaration">{COMPOSITION_DECLARATION}</p> : null}
         </div>
       </div>
 
-      <div className="invoice-info-grid">
-        <div>
-          <p className="invoice-eyebrow">Bill to</p>
-          <h3>{invoice.customerNameSnapshot}</h3>
-          <p className="whitespace-pre-line">{invoice.customerAddressSnapshot}</p>
-          <p>{invoice.customerPhoneSnapshot}</p>
-          {invoice.customerGstinSnapshot ? <p>GSTIN: <strong>{invoice.customerGstinSnapshot}</strong></p> : null}
-          {invoice.customerStateSnapshot && isTaxInvoice ? <p>State: {stateLabel(invoice.customerStateSnapshot)}</p> : null}
-        </div>
-        <div className="invoice-meta">
-          <Meta label="Invoice date" value={displayDate(invoice.invoiceDate)} />
-          {invoice.dueDate ? <Meta label="Due date" value={displayDate(invoice.dueDate)} /> : null}
-          {isTaxInvoice && invoice.placeOfSupply ? <Meta label="Place of supply" value={stateLabel(invoice.placeOfSupply)} /> : null}
-          <Meta label="Status" value={cancelled ? "Cancelled" : invoice.isOverdue ? `Overdue · ${invoice.status}` : invoice.status} />
-          <Meta label="Balance due" value={money(cancelled ? 0 : invoice.balanceAmount)} strong />
-        </div>
+      <div className="invoice-bill-to">
+        <p className="invoice-eyebrow invoice-accent">Bill to:</p>
+        <h3>{invoice.customerNameSnapshot}</h3>
+        {invoice.customerAddressSnapshot ? <p className="whitespace-pre-line">{invoice.customerAddressSnapshot}</p> : null}
+        {invoice.customerPhoneSnapshot ? <p>Phone: {invoice.customerPhoneSnapshot}</p> : null}
+        {invoice.customerGstinSnapshot ? <p>GSTIN: <strong>{invoice.customerGstinSnapshot}</strong></p> : null}
+        {invoice.customerStateSnapshot && isTaxInvoice ? <p>State: {stateLabel(invoice.customerStateSnapshot)}</p> : null}
       </div>
 
       <table className="invoice-table">
         <thead>
           <tr>
             <th>#</th>
-            <th>Item</th>
+            <th>Item &amp; Description</th>
             {showHsn ? <th>HSN/SAC</th> : null}
             <th>Qty</th>
-            <th>Rate</th>
+            <th>Rate ({settings.currency})</th>
             {showDiscount ? <th>Discount</th> : null}
             {showTax ? <th>Taxable</th> : null}
             {showTax ? <th>Tax</th> : null}
-            <th>Amount</th>
+            <th>Amount ({settings.currency})</th>
           </tr>
         </thead>
         <tbody>
@@ -106,7 +111,7 @@ export function InvoiceDocument({ invoice, settings, assets }: { invoice: Invoic
               {showDiscount ? <td>{money(item.discountAmount)}</td> : null}
               {showTax ? <td>{money(item.taxableAmount)}</td> : null}
               {showTax ? <td>{money(item.taxAmount)}<span>{item.taxRate}%</span></td> : null}
-              <td>{money(item.lineTotal)}</td>
+              <td className="invoice-amount">{money(item.lineTotal)}</td>
             </tr>
           ))}
         </tbody>
@@ -136,15 +141,17 @@ export function InvoiceDocument({ invoice, settings, assets }: { invoice: Invoic
       ) : null}
 
       <div className="invoice-bottom-grid">
-        <div className="space-y-4">
-          <div className="invoice-notes">
+        <div className="invoice-bottom-left">
+          <div>
             <p className="invoice-eyebrow">Amount in words</p>
-            <p><strong>{amountInWords(invoice.totalAmount, settings.currency)}</strong></p>
+            <p className="invoice-words">{amountInWords(invoice.totalAmount, settings.currency)}</p>
           </div>
-          <div className="invoice-notes">
-            <p className="invoice-eyebrow">Notes</p>
-            <p className="whitespace-pre-line">{invoice.notes || settings.defaultInvoiceNotes || "Thank you for your business."}</p>
-          </div>
+          {notes ? (
+            <div>
+              <p className="invoice-eyebrow">Notes</p>
+              <p className="whitespace-pre-line">{notes}</p>
+            </div>
+          ) : null}
           {settings.bankDetails || (assets.upiQrUrl && !cancelled) ? (
             <div className="invoice-payment-info">
               {settings.bankDetails ? (
@@ -162,40 +169,43 @@ export function InvoiceDocument({ invoice, settings, assets }: { invoice: Invoic
             </div>
           ) : null}
         </div>
-        <div>
-          <div className="invoice-total-card">
-            <Line label="Subtotal" value={money(invoice.subtotal)} />
-            {invoice.discountAmount > 0 ? <Line label="Discount" value={`− ${money(invoice.discountAmount)}`} /> : null}
-            {showTax ? <Line label="Taxable value" value={money(invoice.taxableAmount)} /> : null}
-            {showTax && hasLegacyTaxOnly(invoice) ? <Line label="Tax" value={money(invoice.taxAmount)} /> : null}
-            {invoice.cgstAmount > 0 ? <Line label="CGST" value={money(invoice.cgstAmount)} /> : null}
-            {invoice.sgstAmount > 0 ? <Line label="SGST" value={money(invoice.sgstAmount)} /> : null}
-            {invoice.igstAmount > 0 ? <Line label="IGST" value={money(invoice.igstAmount)} /> : null}
-            {invoice.roundOff !== 0 ? <Line label="Round off" value={money(invoice.roundOff)} /> : null}
-            <Line label="Total" value={money(invoice.totalAmount)} strong />
-            {invoice.paidAmount > 0 ? <Line label="Paid" value={money(invoice.paidAmount)} /> : null}
-            {refunded > 0 ? <Line label="Refunded" value={money(refunded)} /> : null}
-            {credited > 0 ? <Line label="Kept as credit" value={money(credited)} /> : null}
-            <Line label="Balance due" value={money(cancelled ? 0 : invoice.balanceAmount)} strong />
-          </div>
-          <div className="invoice-signature">
-            <p>For {businessName}</p>
-            {assets.signatureUrl ? <img src={assets.signatureUrl} alt="Authorised signature" /> : <div className="invoice-signature-space" />}
-            <p className="invoice-eyebrow">Authorised signatory</p>
-          </div>
+        <div className="invoice-totals">
+          <Line label="Subtotal:" value={money(invoice.subtotal)} />
+          {invoice.discountAmount > 0 ? <Line label="Discount:" value={`− ${money(invoice.discountAmount)}`} /> : null}
+          {showTax ? <Line label="Taxable value:" value={money(invoice.taxableAmount)} /> : null}
+          {showTax && hasLegacyTaxOnly(invoice) ? <Line label="Tax:" value={money(invoice.taxAmount)} /> : null}
+          {invoice.cgstAmount > 0 ? <Line label="CGST:" value={money(invoice.cgstAmount)} /> : null}
+          {invoice.sgstAmount > 0 ? <Line label="SGST:" value={money(invoice.sgstAmount)} /> : null}
+          {invoice.igstAmount > 0 ? <Line label="IGST:" value={money(invoice.igstAmount)} /> : null}
+          {invoice.roundOff !== 0 ? <Line label="Round off:" value={money(invoice.roundOff)} /> : null}
+          <Line label="TOTAL:" value={money(invoice.totalAmount)} variant="total" />
+          {invoice.paidAmount > 0 ? <Line label="Paid:" value={money(invoice.paidAmount)} /> : null}
+          {refunded > 0 ? <Line label="Refunded:" value={money(refunded)} /> : null}
+          {credited > 0 ? <Line label="Kept as credit:" value={money(credited)} /> : null}
+          <Line label="Balance Due:" value={money(balance)} variant={balance > 0 ? "due" : "settled"} />
         </div>
       </div>
 
-      {settings.invoiceTerms ? (
+      <div className="invoice-closing">
         <div className="invoice-terms">
-          <p className="invoice-eyebrow">Terms &amp; conditions</p>
-          <p className="whitespace-pre-line">{settings.invoiceTerms}</p>
+          {settings.invoiceTerms ? (
+            <>
+              <p className="invoice-eyebrow invoice-accent">Terms &amp; Conditions</p>
+              <p className="whitespace-pre-line">{settings.invoiceTerms}</p>
+            </>
+          ) : null}
         </div>
-      ) : null}
+        <div className="invoice-signature">
+          <p>For {businessName}</p>
+          {assets.signatureUrl ? <img src={assets.signatureUrl} alt="Authorised signature" /> : <div className="invoice-signature-space" />}
+          <p className="invoice-signatory">Authorised Signatory</p>
+        </div>
+      </div>
 
       <div className="invoice-footer">
-        <span>{businessName}</span>
-        <span>{isTaxInvoice ? "This is a computer-generated tax invoice." : settings.businessEmail || settings.businessPhone || "Generated with Billwise"}</span>
+        Thank you for choosing {businessName}!
+        {contact.length ? <> For queries, contact {contact.join(" or ")}.</> : null}
+        {isTaxInvoice ? <span>This is a computer-generated tax invoice.</span> : null}
       </div>
     </div>
   );
@@ -251,10 +261,10 @@ export function ThermalReceipt({ invoice, settings, assets }: { invoice: Invoice
   );
 }
 
-function Meta({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
-  return <div><span>{label}</span><strong className={strong ? "text-brand" : ""}>{value}</strong></div>;
+function Meta({ label, value }: { label: string; value: string }) {
+  return <div><dt>{label}:</dt><dd>{value}</dd></div>;
 }
 
-function Line({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
-  return <div className={`flex justify-between gap-6 py-0.5 ${strong ? "border-t border-line pt-2 text-base font-bold" : ""}`}><span>{label}</span><span>{value}</span></div>;
+function Line({ label, value, variant }: { label: string; value: string; variant?: "total" | "due" | "settled" }) {
+  return <div className={`invoice-total-line ${variant ? `invoice-total-${variant}` : ""}`}><span>{label}</span><span>{value}</span></div>;
 }

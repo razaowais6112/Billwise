@@ -8,6 +8,7 @@ import { qty } from "../../lib/stock";
 import { api } from "../../lib/tauri";
 import type { Customer, InvoiceDetail, InvoiceItemInput, PaymentMode, Product, Settings } from "../../types";
 import { NumberField } from "../common/NumberField";
+import { ProductPicker } from "./ProductPicker";
 
 type Mode = "create" | "edit" | "duplicate";
 
@@ -55,12 +56,17 @@ export function InvoiceForm({ mode, source }: { mode: Mode; source?: InvoiceDeta
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("cash");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  /** "" shows every product; otherwise only products in this category. Remembered for the next invoice. */
+  const [category, setCategory] = useState("");
 
   useEffect(() => {
     void Promise.all([api.getSettings(), api.listCustomers(), api.listProducts()]).then(([settingsRow, customerRows, productRows]) => {
       setSettings(settingsRow);
       setCustomers(customerRows.filter((row) => row.isActive || String(row.id) === customerId));
-      setProducts(productRows.filter((row) => row.isActive));
+      const activeProducts = productRows.filter((row) => row.isActive);
+      setProducts(activeProducts);
+      const remembered = settingsRow.lastInvoiceCategory ?? "";
+      if (remembered && activeProducts.some((row) => row.category === remembered)) setCategory(remembered);
       const defaultTax = settingsRow.gstRegistration === "regular" && settingsRow.taxEnabled ? settingsRow.defaultTaxRate : 0;
       if (!source) setItems([blankItem(defaultTax)]);
       if (mode !== "edit" && settingsRow.defaultDueDays > 0) setDueDate(addDays(today(), settingsRow.defaultDueDays));
@@ -73,6 +79,10 @@ export function InvoiceForm({ mode, source }: { mode: Mode; source?: InvoiceDeta
   const isRegular = registration === "regular";
   const showHsn = registration !== "unregistered";
   const defaultTax = isRegular && settings?.taxEnabled ? settings.defaultTaxRate : 0;
+  const categories = useMemo(
+    () => [...new Set(products.map((p) => p.category?.trim()).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b)),
+    [products]
+  );
   const selectedCustomer = customers.find((row) => String(row.id) === customerId);
   const effectivePlace = placeOfSupply || customerState || stateFromGstin(customerGstin) || settings?.businessState || "";
   const interstate = isRegular && Boolean(settings?.businessState) && Boolean(effectivePlace) && effectivePlace !== settings?.businessState;
@@ -128,12 +138,24 @@ export function InvoiceForm({ mode, source }: { mode: Mode; source?: InvoiceDeta
     updateItem(index, {
       productId: product.id,
       itemName: product.name,
-      description: product.description,
+      // Shown under the item name on the printed invoice; falls back to the category (e.g. "Mini 4").
+      description: product.description || product.category,
       hsnCode: product.hsnCode ?? "",
       unit: product.unit,
       unitPrice: product.price,
       taxRate: isRegular ? product.taxRate : 0
     });
+  }
+
+  function changeCategory(value: string) {
+    setCategory(value);
+    void api.setInvoiceCategory(value).catch(() => undefined);
+  }
+
+  /** Products offered in a row: the chosen category, plus whatever the row already has selected. */
+  function productOptions(selectedId?: number) {
+    if (!category) return products;
+    return products.filter((p) => p.category === category || p.id === selectedId);
   }
 
   /** Quick-add: store a manually typed item in the catalogue and link this row to it. */
@@ -148,7 +170,8 @@ export function InvoiceForm({ mode, source }: { mode: Mode; source?: InvoiceDeta
         unit: item.unit,
         price: item.unitPrice,
         taxRate: item.taxRate,
-        type: "product"
+        type: "product",
+        category: category || undefined
       });
       setProducts((rows) => [...rows, product].sort((a, b) => a.name.localeCompare(b.name)));
       updateItem(index, { productId: product.id });
@@ -263,10 +286,21 @@ export function InvoiceForm({ mode, source }: { mode: Mode; source?: InvoiceDeta
           ) : null}
         </section>
 
-        <section className="panel overflow-hidden">
+        <section className="panel">
           <div className="flex items-center justify-between border-b border-line p-4">
             <h2 className="font-semibold">Items</h2>
-            <button type="button" className="btn" onClick={() => setItems([...items, blankItem(defaultTax)])}><Plus size={16} /> Add Row</button>
+            <div className="flex items-center gap-2">
+              {categories.length ? (
+                <label className="flex items-center gap-2 text-sm">
+                  <span className="label">category</span>
+                  <select className="field w-48" value={category} onChange={(e) => changeCategory(e.target.value)} aria-label="Category" title="Only products in this category are listed. Stays selected for the next invoice.">
+                    <option value="">All categories</option>
+                    {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </label>
+              ) : null}
+              <button type="button" className="btn" onClick={() => setItems([...items, blankItem(defaultTax)])}><Plus size={16} /> Add Row</button>
+            </div>
           </div>
           <div className="space-y-3 p-4">
             <div className="grid gap-2 px-3 text-xs font-semibold uppercase text-muted" style={gridStyle}>
@@ -286,15 +320,8 @@ export function InvoiceForm({ mode, source }: { mode: Mode; source?: InvoiceDeta
               return (
                 <div className="rounded-md border border-line p-3" key={index}>
                 <div className="grid items-center gap-2" style={gridStyle}>
-                  <select className="field" value={item.productId ?? ""} onChange={(e) => selectProduct(index, e.target.value)} aria-label="Product">
-                    <option value="">Manual item</option>
-                    {products.map((product) => (
-                      <option key={product.id} value={product.id}>
-                        {product.name}{product.trackStock ? ` · ${qty(product.stockQty)} ${product.unit} in stock` : ""}
-                      </option>
-                    ))}
-                  </select>
-                  <input className="field" placeholder="Item name" value={item.itemName} onChange={(e) => updateItem(index, { itemName: e.target.value })} aria-label="Item name" />
+                  <ProductPicker products={productOptions(item.productId)} selectedId={item.productId} onSelect={(id) => selectProduct(index, id ? String(id) : "")} />
+                  <input className="field" placeholder="Item name" title={item.itemName || undefined} value={item.itemName} onChange={(e) => updateItem(index, { itemName: e.target.value })} aria-label="Item name" />
                   {showHsn ? <input className="field" placeholder="HSN" value={item.hsnCode ?? ""} onChange={(e) => updateItem(index, { hsnCode: e.target.value.replace(/\D/g, "").slice(0, 8) })} aria-label="HSN/SAC" /> : null}
                   <NumberField className="field" min={0.01} step={0.01} value={item.quantity} onChange={(quantity) => updateItem(index, { quantity })} />
                   <NumberField className="field" min={0} step={0.01} value={item.unitPrice} onChange={(unitPrice) => updateItem(index, { unitPrice })} />

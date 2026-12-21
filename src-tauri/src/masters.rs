@@ -177,6 +177,7 @@ pub struct Product {
     pub track_stock: bool,
     pub stock_qty: f64,
     pub low_stock_level: Option<f64>,
+    pub category: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -194,9 +195,11 @@ pub struct ProductInput {
     low_stock_level: Option<f64>,
     /// Only on create: starting count when stock is tracked.
     opening_stock: Option<f64>,
+    /// Empty string clears it; leaving it out keeps the current one on update.
+    category: Option<String>,
 }
 
-const PRODUCT_COLUMNS: &str = "id, name, description, type, unit, price, tax_rate, hsn_code, is_active, created_at, updated_at, track_stock, stock_qty, low_stock_level";
+const PRODUCT_COLUMNS: &str = "id, name, description, type, unit, price, tax_rate, hsn_code, is_active, created_at, updated_at, track_stock, stock_qty, low_stock_level, category";
 
 fn validate_stock_fields(input: &ProductInput) -> AppResult<()> {
     if input.low_stock_level.is_some_and(|v| !v.is_finite() || v < 0.0) {
@@ -227,7 +230,7 @@ pub fn list_products(state: State<DbState>, query: Option<String>) -> AppResult<
     let conn = lock_conn(&state)?;
     let like = format!("%{}%", query.unwrap_or_default().trim());
     let mut stmt = conn
-        .prepare(&format!("SELECT {} FROM products WHERE name LIKE ?1 OR hsn_code LIKE ?1 ORDER BY is_active DESC, name LIMIT 1000", PRODUCT_COLUMNS))
+        .prepare(&format!("SELECT {} FROM products WHERE name LIKE ?1 OR hsn_code LIKE ?1 OR category LIKE ?1 ORDER BY is_active DESC, name LIMIT 1000", PRODUCT_COLUMNS))
         .map_err(to_err)?;
     let rows = stmt.query_map([like], map_product).map_err(to_err)?;
     rows.collect::<Result<Vec<_>, _>>().map_err(to_err)
@@ -257,8 +260,8 @@ pub fn create_product(state: State<DbState>, input: ProductInput) -> AppResult<P
     }
     let tx = conn.transaction().map_err(to_err)?;
     tx.execute(
-        "INSERT INTO products (name, description, type, unit, price, tax_rate, hsn_code, track_stock, low_stock_level) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-        params![name, non_empty(input.description), kind, non_empty(input.unit).unwrap_or("pcs".into()), price, tax_rate, hsn, track as i64, if track { input.low_stock_level } else { None }],
+        "INSERT INTO products (name, description, type, unit, price, tax_rate, hsn_code, track_stock, low_stock_level, category) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+        params![name, non_empty(input.description), kind, non_empty(input.unit).unwrap_or("pcs".into()), price, tax_rate, hsn, track as i64, if track { input.low_stock_level } else { None }, non_empty(input.category)],
     )
     .map_err(to_err)?;
     let id = tx.last_insert_rowid();
@@ -297,7 +300,7 @@ pub fn update_product(state: State<DbState>, id: i64, input: ProductInput) -> Ap
     )
     .map_err(to_err)?;
     conn.execute(
-        "UPDATE products SET name=?1, description=?2, type=?3, unit=?4, price=?5, tax_rate=?6, hsn_code=?7, updated_at=CURRENT_TIMESTAMP WHERE id=?8",
+        "UPDATE products SET name=?1, description=?2, type=?3, unit=?4, price=?5, tax_rate=?6, hsn_code=?7, category=?8, updated_at=CURRENT_TIMESTAMP WHERE id=?9",
         params![
             non_empty(input.name).unwrap_or(current.name),
             input.description.map(|v| non_empty(Some(v))).unwrap_or(current.description),
@@ -306,6 +309,7 @@ pub fn update_product(state: State<DbState>, id: i64, input: ProductInput) -> Ap
             price,
             tax_rate,
             hsn,
+            input.category.map(|v| non_empty(Some(v))).unwrap_or(current.category),
             id
         ],
     )
@@ -340,5 +344,6 @@ fn map_product(row: &rusqlite::Row<'_>) -> rusqlite::Result<Product> {
         track_stock: row.get::<_, i64>(11)? == 1,
         stock_qty: row.get(12)?,
         low_stock_level: row.get(13)?,
+        category: row.get(14)?,
     })
 }

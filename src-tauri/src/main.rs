@@ -60,6 +60,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("002_p1_features.sql", include_str!("../migrations/002_p1_features.sql")),
     ("003_stock.sql", include_str!("../migrations/003_stock.sql")),
     ("004_categories_and_tagline.sql", include_str!("../migrations/004_categories_and_tagline.sql")),
+    ("005_owner_name.sql", include_str!("../migrations/005_owner_name.sql")),
 ];
 
 pub fn run_migrations(conn: &Connection) -> rusqlite::Result<()> {

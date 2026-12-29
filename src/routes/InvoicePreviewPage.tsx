@@ -6,6 +6,7 @@ import { NumberField } from "../components/common/NumberField";
 import { PageHeader } from "../components/common/PageHeader";
 import { StatusBadge } from "../components/common/StatusBadge";
 import { InvoiceDocument, ThermalReceipt, type DocumentAssets } from "../components/invoice/InvoiceDocument";
+import { ParcelSlipPanel } from "../components/invoice/ParcelSlip";
 import { assetToDataUrl, elementToPdf, mailtoUrl, openExternal, saveBytes, showInFolder, whatsappUrl } from "../lib/files";
 import { displayDate, errorMessage, money, paymentModeLabel, RECEIPT_MODES, today } from "../lib/formatters";
 import { invoiceTitle } from "../lib/invoiceMath";
@@ -22,6 +23,7 @@ export function InvoicePreviewPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const documentRef = useRef<HTMLElement>(null);
+  const printCleanupRef = useRef<() => void>();
   const [invoice, setInvoice] = useState<InvoiceDetail>();
   const [settings, setSettings] = useState<Settings>();
   const [customer, setCustomer] = useState<Customer>();
@@ -31,6 +33,7 @@ export function InvoicePreviewPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [showCancel, setShowCancel] = useState(false);
+  const [showSlip, setShowSlip] = useState(false);
 
   async function load() {
     if (!id) return;
@@ -44,6 +47,11 @@ export function InvoicePreviewPage() {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  useEffect(() => setShowSlip(false), [id]);
+
+  // Leaving the page must not leave print styles behind.
+  useEffect(() => () => printCleanupRef.current?.(), []);
 
   useEffect(() => {
     if (settings) setPrintSize(settings.printSize);
@@ -120,19 +128,43 @@ export function InvoicePreviewPage() {
     return saveBytes(`${invoice.invoiceNumber}.pdf`, bytes, "PDF", "pdf");
   }
 
-  function printNow() {
+  function printPage(pageRule: string, bodyClass?: string) {
+    // In case the last print never fired "afterprint".
+    printCleanupRef.current?.();
     const style = document.createElement("style");
     style.id = "billwise-page-size";
-    style.textContent =
-      printSize === "a4" ? "@media print { @page { size: A4; margin: 0; } }" : `@media print { @page { size: ${printSize === "thermal80" ? "80mm" : "58mm"} auto; margin: 0; } }`;
+    style.textContent = pageRule;
     document.head.appendChild(style);
+    if (bodyClass) document.body.classList.add(bodyClass);
+    let timer: number | undefined;
     const cleanup = () => {
       style.remove();
+      if (bodyClass) document.body.classList.remove(bodyClass);
       window.removeEventListener("afterprint", cleanup);
+      window.clearTimeout(timer);
     };
+    printCleanupRef.current = cleanup;
     window.addEventListener("afterprint", cleanup);
+    // Started before printing, so a cleanup that runs during print() also cancels it.
+    timer = window.setTimeout(cleanup, 60_000);
     window.print();
-    setTimeout(cleanup, 60_000);
+  }
+
+  function printNow() {
+    printPage(
+      printSize === "a4" ? "@media print { @page { size: A4; margin: 0; } }" : `@media print { @page { size: ${printSize === "thermal80" ? "80mm" : "58mm"} auto; margin: 0; } }`
+    );
+  }
+
+  function printSlip() {
+    printPage("@media print { @page { size: 100mm 150mm; margin: 0; } }", "printing-slip");
+  }
+
+  async function saveSlipPdf(element: HTMLElement) {
+    if (!invoice) return;
+    const bytes = await elementToPdf(element, "slip");
+    const path = await saveBytes(`${invoice.invoiceNumber}-parcel-slip.pdf`, bytes, "PDF", "pdf");
+    if (path) setNotice(`PDF saved to ${path}`);
   }
 
   return (
@@ -150,6 +182,7 @@ export function InvoicePreviewPage() {
               const path = await savePdf();
               if (path) setNotice(`PDF saved to ${path}`);
             })}><FileDown size={16} /> Save PDF</button>
+            {!cancelled ? <label className="btn cursor-pointer"><input type="checkbox" aria-describedby="parcel-slip-disclaimer" checked={showSlip} onChange={(e) => setShowSlip(e.target.checked)} /> Parcel slip</label> : null}
             <button className="btn" disabled={busy} title={phone ? `Send to ${phone}` : "No phone number on this invoice"} onClick={() => run(async () => {
               const path = await savePdf();
               if (!path) return;
@@ -170,8 +203,20 @@ export function InvoicePreviewPage() {
           </>
         }
       />
+      {!cancelled ? <p id="parcel-slip-disclaimer" className="no-print -mt-3 mb-4 text-sm text-muted sm:text-right">Needs a direct thermal label printer with 4 x 6 inch labels. These labels do not work in a normal inkjet or laser printer.</p> : null}
       {notice ? <div className="no-print panel mb-4 flex items-start justify-between gap-3 p-3 text-sm text-positive"><span className="break-all">{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss"><X size={16} /></button></div> : null}
       {error ? <div className="no-print panel mb-4 p-3 text-sm text-danger">{error}</div> : null}
+      {showSlip && !cancelled ? (
+        <ParcelSlipPanel
+          key={invoice.id}
+          invoice={invoice}
+          customer={customer?.id === invoice.customerId ? customer : undefined}
+          settings={settings}
+          busy={busy}
+          onPrint={printSlip}
+          onSavePdf={(element) => run(() => saveSlipPdf(element))}
+        />
+      ) : null}
       <div className="grid gap-5 xl:grid-cols-[1fr_340px]">
         <section
           ref={documentRef}

@@ -700,3 +700,142 @@ textarea {
     break-inside: avoid;
   }
 }
+
+/* ---------- Parcel slip (100 x 150 mm label) ---------- */
+
+.parcel-slip {
+  --slip-scale: 1;
+  background: #ffffff;
+  color: #000;
+  display: flex;
+  flex-direction: column;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Nirmala UI", "Noto Sans Devanagari", sans-serif;
+  /* 1 mm short of the page, so rounding cannot push out a blank second label. */
+  height: 149mm;
+  line-height: 1.25;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  /* The bottom is 1 mm less, so the frame sits 2.6 mm from every edge of the 150 mm label. */
+  padding: 2.6mm 2.6mm 1.6mm;
+  width: 100mm;
+}
+
+/* Borders are 2px (about 0.5 mm): browsers round a 0.5mm border down to 1px. */
+.parcel-slip-box {
+  border: 2px solid #000;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Nothing shrinks, so text that does not fit overflows the box and is detected. */
+.parcel-slip-box > * {
+  flex-shrink: 0;
+  padding-left: 5mm;
+  padding-right: 3mm;
+}
+
+.parcel-slip-from {
+  border-bottom: 2px solid #000;
+  font-size: calc(14pt * var(--slip-scale));
+  padding-bottom: 2.5mm;
+  padding-top: 5mm;
+}
+
+.parcel-slip-sender {
+  font-size: calc(18pt * var(--slip-scale));
+  font-weight: 700;
+}
+
+.parcel-slip-sender-address {
+  white-space: pre-line;
+}
+
+.parcel-slip-to {
+  flex-grow: 1;
+  padding-bottom: 3mm;
+  padding-top: 6.5mm;
+}
+
+.parcel-slip-to-title {
+  background: #000;
+  border-radius: 1mm;
+  color: #fff;
+  font-size: calc(14pt * var(--slip-scale));
+  font-weight: 700;
+  padding: 0.65mm 2.3mm;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  width: fit-content;
+}
+
+.parcel-slip-name {
+  font-size: calc(26pt * var(--slip-scale));
+  font-weight: 700;
+  line-height: 1.2;
+  margin-top: 3mm;
+}
+
+.parcel-slip-address {
+  font-size: calc(16pt * var(--slip-scale));
+  margin-top: 2mm;
+  white-space: pre-line;
+}
+
+.parcel-slip-pin {
+  font-size: calc(16pt * var(--slip-scale));
+  margin-top: 4mm;
+}
+
+.parcel-slip-phone {
+  font-size: calc(16pt * var(--slip-scale));
+  margin-top: 3.5mm;
+}
+
+.parcel-slip-invoice {
+  border-top: 2px solid #000;
+  display: flex;
+  flex-direction: column;
+  font-size: calc(16pt * var(--slip-scale));
+  font-weight: 700;
+  justify-content: center;
+  min-height: 17.5mm;
+  padding-bottom: 1mm;
+  padding-top: 1mm;
+}
+
+/* Set on <body> only while a slip is printing: the page holds the label and nothing else. */
+@media print {
+  /* The page colour comes from :root, so "body" alone would leave a grey strip below the label. */
+  :root:has(> body.printing-slip) {
+    background: white;
+  }
+
+  body.printing-slip .app-content > * {
+    display: none !important;
+  }
+
+  body.printing-slip .app-content > .parcel-slip-panel {
+    border: 0 !important;
+    box-shadow: none !important;
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.printing-slip .min-h-screen {
+    background: white;
+    min-height: 0 !important;
+  }
+
+  body.printing-slip .parcel-slip-layout {
+    display: block;
+  }
+
+  body.printing-slip .parcel-slip-frame {
+    border: 0;
+    overflow: visible;
+  }
+}

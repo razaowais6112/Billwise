@@ -53,9 +53,15 @@ export async function exportTableCsv(kind: Parameters<typeof api.exportCsv>[0], 
 
 // ---------- PDF ----------
 
-const PAGE_WIDTH_MM: Record<PrintSize, number> = { a4: 210, thermal80: 80, thermal58: 58 };
+/** The parcel slip is not a saved paper size, so it is not part of PrintSize. */
+type PdfSize = PrintSize | "slip";
+
+const PAGE_WIDTH_MM: Record<PdfSize, number> = { a4: 210, thermal80: 80, thermal58: 58, slip: 100 };
 // Width the element is laid out at while capturing, so the PDF looks the same on any screen size.
-const CAPTURE_WIDTH_PX: Record<PrintSize, number> = { a4: 794, thermal80: 302, thermal58: 219 };
+const CAPTURE_WIDTH_PX: Record<PdfSize, number> = { a4: 794, thermal80: 302, thermal58: 219, slip: 378 };
+const SLIP_PAGE_HEIGHT_MM = 150;
+/** About 288 dpi, above the 203 dpi of a typical label printer. */
+const SLIP_CAPTURE_SCALE = 3;
 
 /** Render an on-screen invoice element into PDF bytes. Images inside must be data: URLs. */
 /** Parts of a document that should not be split across PDF pages. */
@@ -85,7 +91,7 @@ export function pageSlices(totalHeight: number, pageHeight: number, breaks: numb
   return slices;
 }
 
-export async function elementToPdf(element: HTMLElement, size: PrintSize) {
+export async function elementToPdf(element: HTMLElement, size: PdfSize) {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
   const previous = { width: element.style.width, border: element.style.border, borderRadius: element.style.borderRadius, boxShadow: element.style.boxShadow };
   // Lay out at a fixed width and drop the on-screen card frame, so the PDF is just the document.
@@ -95,16 +101,31 @@ export async function elementToPdf(element: HTMLElement, size: PrintSize) {
   element.style.boxShadow = "none";
   let canvas: HTMLCanvasElement;
   let breaks: number[] = [];
+  // Tailwind's "img { display: block }" upsets the probe html2canvas uses to find text baselines, which
+  // draws text too low. Undone for the slip only: invoices keep their output.
+  const baselineFix = document.createElement("style");
+  baselineFix.textContent =
+    "body > div > img { display: inline-block; }" +
+    // It still draws text slightly low, which shows inside the black SHIP TO pill: lift it for the capture.
+    ".parcel-slip .parcel-slip-to-title { padding-top: calc(0.65mm - 0.07em); padding-bottom: calc(0.65mm + 0.07em); }";
+  if (size === "slip") document.head.appendChild(baselineFix);
   try {
     const top = element.getBoundingClientRect().top;
     breaks = [...element.querySelectorAll<HTMLElement>(KEEP_TOGETHER)]
       .filter((el) => getComputedStyle(el).position !== "absolute")
       .map((el) => el.getBoundingClientRect().bottom - top);
-    canvas = await html2canvas(element, { scale: CAPTURE_SCALE, backgroundColor: "#ffffff", logging: false });
+    canvas = await html2canvas(element, { scale: size === "slip" ? SLIP_CAPTURE_SCALE : CAPTURE_SCALE, backgroundColor: "#ffffff", logging: false });
   } finally {
+    baselineFix.remove();
     Object.assign(element.style, previous);
   }
   const widthMm = PAGE_WIDTH_MM[size];
+  if (size === "slip") {
+    // A fixed label-sized page; the slightly shorter image sits at the top, unstretched.
+    const pdf = new jsPDF({ unit: "mm", format: [widthMm, SLIP_PAGE_HEIGHT_MM], compress: true });
+    pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, widthMm, (canvas.height * widthMm) / canvas.width);
+    return new Uint8Array(pdf.output("arraybuffer"));
+  }
   if (size !== "a4") {
     const heightMm = (canvas.height * widthMm) / canvas.width;
     const pdf = new jsPDF({ unit: "mm", format: [widthMm, heightMm], compress: true });

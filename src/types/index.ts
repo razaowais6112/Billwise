@@ -41,6 +41,7 @@ export interface Settings {
   autoBackupKeep: number;
   lastBackupAt?: string;
   businessTagline?: string;
+  businessOwnerName?: string;
   /** Category last picked on the invoice form. */
   lastInvoiceCategory?: string;
 }

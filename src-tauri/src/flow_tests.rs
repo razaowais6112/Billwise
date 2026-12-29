@@ -378,3 +378,19 @@ fn product_categories_and_tagline() {
     assert_eq!(after.last_invoice_category.as_deref(), Some("Mini 4"));
     assert_eq!(after.business_tagline.as_deref(), Some("Reliability defined"));
 }
+
+#[test]
+fn business_owner_name() {
+    let dir = temp_dir("owner-name");
+    let app = app(&dir);
+    let s = || app.state::<DbState>();
+
+    assert_eq!(settings::get_settings(s()).unwrap().business_owner_name, None);
+    let saved = settings::update_settings(s(), from(json!({ "businessOwnerName": "  Asha Verma " }))).unwrap();
+    assert_eq!(saved.business_owner_name.as_deref(), Some("Asha Verma"));
+    // Saving other settings keeps it.
+    let kept = settings::update_settings(s(), from(json!({ "businessName": "Shop" }))).unwrap();
+    assert_eq!(kept.business_owner_name.as_deref(), Some("Asha Verma"));
+    let cleared = settings::update_settings(s(), from(json!({ "businessOwnerName": "" }))).unwrap();
+    assert_eq!(cleared.business_owner_name, None);
+}

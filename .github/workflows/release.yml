@@ -42,15 +42,13 @@ jobs:
 
             Windows may show "Windows protected your PC" because the installer isn't code-signed. Click **More info**, then **Run anyway**.
 
-            ### What's new in v2.1
-            - Product categories (for example a drone model like "Mini 4"): set them on the Products page or import them from CSV
-            - Invoice category filter: pick a category and the product list shows only its items; the choice is remembered for the next invoice
-            - Search products while billing: type any part of a name or category in the Product column
-            - Hover over a product on an invoice to see its full name
-            - New professional invoice layout with a business tagline (Settings → Business → tagline)
-            - PDFs fit a typical invoice on one A4 page and break longer invoices between rows
+            ### What's new in v2.2
+            - Parcel slips: print a 100 x 150 mm shipping label from any invoice, or save it as a PDF
+            - Ship-to address, PIN code and phone are filled in from the invoice and can be changed for that slip
+            - Optional owner's name (Settings > Business), shown above the business name on parcel slips
 
             ### Earlier in v2
+            - Product categories, category filter and product search while billing, and a new professional invoice layout
             - GST billing, GST reports, invoice editing and credit notes, due dates and reminders, PDF and thermal printing, CSV import/export, stock tracking and automatic backups
           releaseDraft: true
           prerelease: false
